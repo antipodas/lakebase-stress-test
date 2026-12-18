@@ -1,0 +1,24 @@
+# Smoke test override, ~1 GiB, fast integrity + baseline validation.
+# Deep-merged over default.yaml.
+dataset:
+  target_bytes: 1073741824      # 1 GiB
+  target_gib: 1
+  target_gb_decimal: 1.07
+  tolerance_pct: 5.0
+  distribution_gib:
+    masters: 0.15
+    inventory: 0.20
+    orders: 0.35
+    logistics: 0.10
+    behavior: 0.12
+    promotion: 0.03
+    calibration_payload: 0.05
+    indexes_overhead: 0
+loader:
+  batch_rows: 20000
+  workers: 2
+benchmark:
+  budget:
+    max_duration_seconds: 300
+    max_operations: 500000
+  ramp_levels: [1, 5, 10]

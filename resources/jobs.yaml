@@ -1,0 +1,21 @@
+# Databricks Job that runs long generation / benchmark work OUTSIDE the App's
+# HTTP process. The App enqueues a job spec (retail_admin.demo_config) and
+# triggers this Job via run_now with named params {job_id, mode}.
+resources:
+  jobs:
+    retail_stress_worker:
+      name: "lakebase-stress-test-worker"
+      tags:
+        stresslab: "lakebase-stress-test"
+      tasks:
+        - task_key: "worker"
+          # Serverless / job compute; the worker uses psycopg + the CLI/SDK.
+          spark_python_task:
+            python_file: "../app/backend/worker.py"
+            parameters: ["--job", "{{job.parameters.job_id}}", "--mode", "{{job.parameters.mode}}"]
+      parameters:
+        - name: "job_id"
+          default: ""
+        - name: "mode"
+          default: "smoke_test"
+      max_concurrent_runs: 1   # double-run protection at the Job level too

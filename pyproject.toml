@@ -1,0 +1,31 @@
+[project]
+name = "lakebase-stress-test"
+version = "1.0.0"
+description = "Retail Performance Lab, reproducible 500 GiB stress-test suite for Databricks Lakebase (Postgres)"
+requires-python = ">=3.10"
+dependencies = [
+    "psycopg[binary]>=3.1",
+    "PyYAML>=6.0",
+    "numpy>=1.24",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "pydantic>=2.5",
+    "databricks-sdk>=0.30",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.27",
+]
+
+[tool.setuptools.packages.find]
+include = ["stresslab*", "generator*", "benchmark*", "config*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+markers = [
+    "requires_db: test needs a live Lakebase connection (skipped without STRESSLAB_LIVE=1)",
+]

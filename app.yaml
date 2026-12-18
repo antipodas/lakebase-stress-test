@@ -1,0 +1,37 @@
+# Databricks App manifest, Retail Performance Lab
+#
+# The app authenticates as its own service principal (Databricks injects
+# DATABRICKS_CLIENT_ID / DATABRICKS_CLIENT_SECRET, used by the SDK with no
+# profile). No credential is stored in this repo. The Lakebase OAuth database
+# credential is minted at runtime via the SDK for the SP. Its Postgres role is the
+# SP's application id (DATABRICKS_CLIENT_ID). That role must exist on the instance:
+# see RUNBOOK section 2b.
+#
+# The app serves the built React frontend (app/frontend/build) and the FastAPI
+# control plane. It NEVER runs long loads in-process; it enqueues jobs that the
+# worker Job (databricks.yml) executes.
+command:
+  - "python"
+  - "-m"
+  - "uvicorn"
+  - "app.backend.main:app"
+  - "--host"
+  - "0.0.0.0"
+  - "--port"
+  - "8000"
+
+env:
+  - name: "STRESSLAB_CONFIG"
+    value: "config/default.yaml"
+  # Async worker Job the App dispatches generation/benchmark runs to (never runs long
+  # work in the HTTP process). The App finds the Job by this name. Deployed by
+  # `databricks bundle deploy`. Set STRESSLAB_WORKER_JOB_ID to pin an id instead.
+  - name: "STRESSLAB_WORKER_JOB_NAME"
+    value: "lakebase-stress-test-worker"
+  # The instance host is discovered from the workspace (lakebase.instance_dns is empty).
+  # The Postgres role is the app's service principal (DATABRICKS_CLIENT_ID), injected by
+  # the platform. Attach the Lakebase database resource when the app is created.
+  - name: "LAKEBASE_PORT"
+    value: "5432"
+  - name: "LAKEBASE_DATABASE"
+    value: "retail_stress"

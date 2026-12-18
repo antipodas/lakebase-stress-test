@@ -1,0 +1,61 @@
+# Databricks Asset Bundle, Retail Performance Lab
+# Reproducible deployment of the App + async worker Job.
+# Deploy: databricks bundle deploy -t dev --profile demo
+bundle:
+  name: lakebase-stress-test
+
+variables:
+  lakebase_instance:
+    description: "Lakebase database instance holding the retail dataset"
+    default: "retail-stress-lab"
+
+# NOTE: the App itself is deployed with `databricks apps deploy` (see RUNBOOK),
+# not via the bundle, to avoid a create-conflict with the already-running app.
+# The bundle manages the async worker Job that the App dispatches benchmarks to.
+resources:
+  jobs:
+    retail_stress_worker:
+      name: "lakebase-stress-test-worker"
+      tags:
+        stresslab: "lakebase-stress-test"
+      # Allow several concurrent worker runs so a single hung/zombie run can
+      # NEVER block launching a new test (the previous value of 1 caused new
+      # runs to be SKIPPED: MAXIMUM_CONCURRENT_RUNS_REACHED behind a stuck run).
+      # True mutual exclusion is still enforced logically by the benchmark lock
+      # in retail_admin.run_locks, a second run that finds the lock held exits
+      # cleanly as "another benchmark is running".
+      max_concurrent_runs: 5
+      # Queue if the (now higher) concurrency ceiling is somehow reached, rather
+      # than silently skipping the run.
+      queue:
+        enabled: true
+      # Hard ceiling so a hung run is force-cancelled instead of lingering. 8h
+      # covers even the longest configured test (≈7h) with slack.
+      timeout_seconds: 28800
+      parameters:
+        - name: "job_id"
+          default: ""
+        - name: "mode"
+          default: "smoke_test"
+      tasks:
+        - task_key: "worker"
+          # Per-task timeout matches the job ceiling.
+          timeout_seconds: 28800
+          spark_python_task:
+            python_file: "app/backend/worker.py"
+            parameters: ["--job", "{{job.parameters.job_id}}", "--mode", "{{job.parameters.mode}}"]
+          environment_key: "default"
+      environments:
+        - environment_key: "default"
+          spec:
+            client: "1"
+            # Serverless already ships numpy, PyYAML and databricks-sdk. Installing
+            # only the genuinely-missing package avoids a core-package version bump
+            # that fails the Python kernel restart (ERROR_RESTART_PYTHON).
+            dependencies:
+              - "psycopg[binary]"
+
+targets:
+  dev:
+    mode: development
+    default: true

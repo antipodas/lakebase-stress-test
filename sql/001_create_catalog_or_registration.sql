@@ -1,0 +1,28 @@
+-- =============================================================================
+-- 001, Unity Catalog registration (run via Databricks SQL, NOT psql)
+-- =============================================================================
+-- Registers the isolated Lakebase database under a dedicated UC catalog so the
+-- retail tables are discoverable/governed from Databricks SQL & notebooks.
+--
+-- This file is applied from a Databricks notebook/warehouse (see
+-- notebooks/02_create_resources), because catalog registration is a UC
+-- operation, not a Postgres one. The Postgres project/branch/database itself is
+-- created via the CLI (`databricks postgres create-project ...`) in bootstrap.
+--
+-- Target catalog name: `lakebase`  (fallback: `lakebase_retail_stress`)
+-- The bootstrap script substitutes the actual names from config/default.yaml.
+--
+-- NOTE: If a catalog named `lakebase` already exists and is NOT owned by this
+-- demo, bootstrap will refuse to reuse it and switch to the fallback name.
+-- =============================================================================
+
+-- Registration is performed by the CLI in bootstrap:
+--   databricks database create-database-catalog \
+--     lakebase retail-stress-lab retail_stress \
+--     --create-database-if-not-exists -p demo
+--
+-- After registration, the DB is queryable as:
+--   SELECT * FROM lakebase.retail_core.products LIMIT 10;
+--
+-- This file is a documented placeholder; the executable step lives in
+-- scripts/bootstrap.py so the real (config-driven) names are used.

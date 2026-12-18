@@ -1,0 +1,20 @@
+# Full test override, ~500 GiB. HIGH COST, MULTI-HOUR.
+# Requires explicit confirmation phrase (see modes.full_test in default.yaml).
+# Deep-merged over default.yaml.
+dataset:
+  target_bytes: 536870912000    # 500 GiB
+  target_gib: 500
+  target_gb_decimal: 536.87
+  tolerance_pct: 2.0
+  # Uses default.yaml distribution_gib as-is.
+lakebase:
+  # Raise ceiling during the multi-hour load; worker restores afterwards.
+  generation_max_cu: 16.0
+loader:
+  batch_rows: 100000
+  workers: 8
+benchmark:
+  budget:
+    max_duration_seconds: 14400   # 4h soak ceiling
+    max_operations: 200000000
+  ramp_levels: [1, 5, 10, 25, 50, 100, 250, 500]

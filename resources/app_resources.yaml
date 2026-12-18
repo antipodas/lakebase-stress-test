@@ -1,0 +1,19 @@
+# Resources the App needs (attached via bundle or the App UI).
+# The Lakebase database resource grants the App scoped Postgres credentials so
+# it never needs a hardcoded token.
+app:
+  name: "lakebase-stress-test"
+  description: "Retail Performance Lab, Lakebase stress-test control plane + UI"
+  resources:
+    - name: "lakebase"
+      description: "Lakebase project retail-stress-lab (branch retail-stress-main, db retail_stress)"
+      # database resource, see docs: 'Add a Lakebase resource to a Databricks App'
+      database:
+        instance_name: "retail-stress-lab"
+        database_name: "retail_stress"
+        permission: "CAN_CONNECT_AND_CREATE"
+    - name: "worker_job_id"
+      description: "Job id of lakebase-stress-test-worker for async dispatch"
+      job:
+        id: "${resources.jobs.retail_stress_worker.id}"
+        permission: "CAN_MANAGE_RUN"

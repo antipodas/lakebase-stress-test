@@ -1,0 +1,163 @@
+# =============================================================================
+# Retail Lakebase Stress Lab, Central Configuration (single source of truth)
+# =============================================================================
+# Every name (workspace, project, branch, db, schemas, catalog) lives HERE.
+# Notebooks, backend, worker, generator and frontend all read from this file.
+# Do NOT hardcode names anywhere else.
+#
+# Override any key via config/{smoke,validation,full}.yaml (deep-merged over
+# this file) or via env var STRESSLAB_CONFIG=<path>.
+# =============================================================================
+
+meta:
+  app_name: "Retail Performance Lab"
+  app_slug: "lakebase-stress-test"
+  config_version: "1.0.0"        # bumped when the schema of this file changes
+  neutral_naming: true           # never impersonate a real brand/company
+
+# ---- Databricks / Lakebase identity ------------------------------------------
+databricks:
+  profile: "demo"   # CLI profile. Override per run with --profile <name>.
+  cloud: "azure"    # informational; the code does not branch on it
+  region: "westus2" # informational
+  # UC catalog to register the Lakebase database under (created by bootstrap.py).
+  # If a catalog with this name already exists, bootstrap uses `uc_catalog_fallback`.
+  uc_catalog: "lakebase_stress_demo"
+  uc_catalog_fallback: "lakebase_stress_fallback"
+  warehouse_name: "Serverless Starter Warehouse"
+
+lakebase:
+  # Tier that the code uses for its connection and token minting:
+  #   "provisioned" (default): a Lakebase database instance (CU_1 minimum capacity).
+  #       This is the path verified end to end: the App service principal connects
+  #       through a federated instance role, and the UC catalog registers.
+  #   "autoscaling": the postgres project API (projects/<id>/branches/<id>/endpoints/<id>).
+  #       Kept as an option. See LIMITATIONS.md before using it.
+  tier: "provisioned"
+  # Host of the instance. Empty = discovered from the workspace at run time
+  # (the instance's read-write DNS). Set it only to pin a host.
+  instance_dns: ""
+  database: "retail_stress"              # PostgreSQL database that holds all tables
+  pg_version: 16
+  project_id: "retail-stress-lab"        # autoscaling tier only
+  project_display_name: "Retail Lakebase Stress Lab"
+  branch_id: "production"                # autoscaling tier only
+  primary_endpoint_id: "primary"         # autoscaling tier only
+  # Database instance name (provisioned tier). Created by scripts/bootstrap.py.
+  instance_name: "retail-stress-lab"
+  # Autoscaling compute range (CU). Cost = $0.111/CU-hour (AWS ref; Azure similar).
+  autoscaling_min_cu: 1.0
+  autoscaling_max_cu: 8.0
+  # For heavy generation you may temporarily raise max; worker restores after.
+  generation_max_cu: 16.0
+  scale_to_zero_on_idle: true
+  history_retention_seconds: 604800      # 7 days PITR
+  connect_timeout_seconds: 15
+  statement_timeout_ms: 30000
+  sslmode: "require"
+
+# ---- Logical schemas (Postgres schemas inside `database`) -------------------
+schemas:
+  core: "retail_core"        # master/dimensional entities
+  ops: "retail_ops"          # operational + inventory
+  bench: "retail_bench"      # benchmark payloads, hot keys, workload profiles
+  results: "retail_results"  # runs, samples, metrics, errors, comparisons
+  admin: "retail_admin"      # config, checkpoints, locks, demo control
+
+# ---- Dataset sizing ---------------------------------------------------------
+dataset:
+  # Unambiguous target. 500 * 1024^3 bytes (binary GiB).
+  target_bytes: 536870912000        # 500 GiB
+  target_gib: 500                   # binary
+  target_gb_decimal: 536.87         # 500 GiB in decimal GB, shown to avoid confusion
+  tolerance_pct: 2.0                # stop when within +/- 2% of target
+  # Area distribution (approximate starting point; calibrator adjusts).
+  distribution_gib:
+    masters: 20
+    inventory: 85
+    orders: 170
+    logistics: 60
+    behavior: 110
+    promotion: 20
+    calibration_payload: 35
+    indexes_overhead: 0             # measured, not pre-allocated (0-20 observed)
+  # Time window for generated timestamps (multi-year, seasonality-aware).
+  time_window:
+    start: "2021-01-01"
+    end: "2025-12-31"
+  seasonality:
+    black_friday: true
+    sales_periods: ["2021-07", "2022-01", "2022-07", "2023-01", "2023-07", "2024-01", "2024-07", "2025-01", "2025-07"]
+    peak_multiplier: 4.0
+
+# ---- Reproducibility --------------------------------------------------------
+seed:
+  master_seed: 42                   # everything is deterministic from this
+  key_distribution: "zipf"          # uniform | zipf
+  zipf_s: 1.2                       # skew exponent for hot keys
+  null_rate_default: 0.03
+  jsonb_size_bytes_range: [200, 4000]
+  text_size_bytes_range: [40, 800]
+
+# ---- Loading behaviour ------------------------------------------------------
+loader:
+  method: "copy"                    # copy | multirow | parametrized (copy = fastest & reproducible)
+  batch_rows: 50000                 # rows per COPY batch
+  commit_every_batches: 1
+  max_batch_bytes: 67108864         # 64 MiB soft cap per batch
+  workers: 4                        # parallel loader connections
+  backpressure_max_inflight_mb: 512
+  checkpoint_every_batches: 5
+  calibration_sample_rows: 5000     # rows used to measure avg row size per table
+
+# ---- Run modes (safety) -----------------------------------------------------
+# Actual per-mode overrides live in smoke.yaml / validation.yaml / full.yaml.
+modes:
+  dry_run:
+    creates_resources: false
+    inserts_data: false
+    description: "Validate config + show plan. No resource/data changes."
+  smoke_test:
+    target_gib: 1
+    description: "~1 GiB dataset, integrity + baseline validation."
+  validation_test:
+    target_gib: 10
+    description: "~10 GiB dataset, all scenarios at low concurrency."
+  full_test:
+    target_gib: 500
+    requires_explicit_confirmation: true
+    confirmation_phrase: "CONFIRM FULL 500GB"
+    description: "~500 GiB. High cost & multi-hour. Explicit confirmation required."
+
+# ---- Benchmark defaults -----------------------------------------------------
+benchmark:
+  default_pool_size: 20
+  max_pool_size: 500                # never exceed detected quota
+  default_timeout_ms: 30000
+  default_retries: 2
+  sample_window_seconds: 5          # aggregate samples every 5s (1/5/10 selectable)
+  detailed_traces: false            # per-op traces only for small runs
+  percentiles: [50, 75, 90, 95, 99, 99.9]
+  ramp_levels: [1, 5, 10, 25, 50, 100, 250, 500]
+  # Budgets, a run aborts if exceeded (cost/time protection).
+  budget:
+    max_duration_seconds: 3600
+    max_operations: 50000000
+  # Success criteria (initial reasonable defaults; overridable per profile).
+  success_criteria:
+    max_error_rate_pct: 1.0
+    max_p95_ms: 50
+    max_p99_ms: 150
+    min_throughput_ops: 100
+    max_timeouts: 100
+    max_error_growth_pct_per_level: 200
+    max_recovery_seconds: 30
+
+# ---- Operations / governance ------------------------------------------------
+ops:
+  resource_tag_key: "stresslab"
+  resource_tag_value: "lakebase-stress-test"
+  results_retention_days: 90
+  # Cleanup NEVER runs automatically and only affects resources this demo created.
+  cleanup_requires_confirmation: true
+  managed_project_marker: "retail-stress-lab"   # only delete projects matching this

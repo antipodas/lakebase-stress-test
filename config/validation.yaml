@@ -1,0 +1,26 @@
+# Validation test override, ~10 GiB, all scenarios at low concurrency.
+# Deep-merged over default.yaml.
+dataset:
+  target_bytes: 10737418240     # 10 GiB
+  target_gib: 10
+  target_gb_decimal: 10.74
+  tolerance_pct: 3.0
+  distribution_gib:
+    masters: 0.6
+    inventory: 1.7
+    orders: 3.4
+    logistics: 1.2
+    behavior: 2.2
+    promotion: 0.4
+    calibration_payload: 0.5
+    indexes_overhead: 0
+loader:
+  batch_rows: 50000
+  workers: 4
+benchmark:
+  budget:
+    # Raised so long, live-monitored runs (up to 60 min/scenario) are not cut
+    # short by the operations cap. Duration is the intended bound.
+    max_duration_seconds: 3600
+    max_operations: 500000000
+  ramp_levels: [1, 5, 10, 25, 50]

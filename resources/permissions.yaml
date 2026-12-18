@@ -1,0 +1,20 @@
+# Minimum permissions for the demo. Principle of least privilege.
+# The App's service principal needs:
+#   - CAN_CONNECT_AND_CREATE on the Lakebase database (to create schemas/tables
+#     and run the workload). No account-admin rights required.
+#   - CAN_MANAGE_RUN on the worker Job (to dispatch generation/benchmark).
+#   - USE_CATALOG / USE_SCHEMA on the registered UC catalog (read discovery).
+#
+# Secrets: none are hardcoded. OAuth database credentials are minted on demand
+# by the platform (App resource) or the CLI/SDK (`generate-database-credential`),
+# and expire after ~1 hour. Tokens are never written to logs.
+permissions:
+  lakebase_database:
+    principal: "app-service-principal"
+    level: "CAN_CONNECT_AND_CREATE"
+  worker_job:
+    principal: "app-service-principal"
+    level: "CAN_MANAGE_RUN"
+  uc_catalog:
+    principal: "app-service-principal"
+    levels: ["USE_CATALOG", "USE_SCHEMA", "SELECT"]

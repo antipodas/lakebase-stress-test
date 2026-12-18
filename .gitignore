@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Node / frontend
+node_modules/
+app/frontend/node_modules/
+
+# Databricks local state (bundle state, sync snapshots, machine-specific)
+.databricks/bundle/
+.databricks/sync-snapshots/
+
+# OS / editor
+.DS_Store
+*.local
