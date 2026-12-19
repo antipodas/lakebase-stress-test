@@ -226,3 +226,7 @@ tests/             offline tests (plus opt-in live tests)
 See [`LIMITATIONS.md`](LIMITATIONS.md) for what the environment supports,
 [`ARCHITECTURE.md`](ARCHITECTURE.md) for the design, and [`RUNBOOK.md`](RUNBOOK.md) for
 operator procedures.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE). Copyright 2026 Pedro Algaba.
