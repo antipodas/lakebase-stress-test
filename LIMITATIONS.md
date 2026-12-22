@@ -4,7 +4,7 @@ Honest record of what is configured vs observed, and what the environment does
 or doesn't support (req 1.4 / 14).
 
 ## Environment (Phase 0, 2026-08-07, `demo`, Azure westus2)
-- Lakebase **available**. A pre-existing project a pre-existing project exists and
+- Lakebase **available**. A pre-existing project exists and
   is **protected**, this demo never touches it. A new isolated project
   `retail-stress-lab` was created instead.
 - User is workspace admin; can create catalogs, apps, jobs.
@@ -21,8 +21,9 @@ or doesn't support (req 1.4 / 14).
   SP connects via a federated role created with
   `database create-database-instance-role <instance> <sp-uuid> --identity-type SERVICE_PRINCIPAL`
   plus schema grants. The App is fully live (`/api/health` healthy).
-- The Autoscaling project still exists (unused by the primary path); it remains
-  available for the branching scenario (O) where first-class branches apply.
+- The Autoscaling project was deleted after the test and nothing from it remains.
+  If you create one again for the branching scenario (O), `scripts/teardown.sh`
+  finds and removes it.
 - **Takeaway:** for App-integrated Lakebase in this workspace, prefer the
   `database` instance model over the Autoscaling `postgres` project model.
 

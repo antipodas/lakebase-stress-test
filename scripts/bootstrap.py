@@ -2,7 +2,7 @@
 
 Safety rules (enforced here):
 - NEVER touch a project/instance not created by this demo. The target project id
-  is `retail-stress-lab` (from config); the pre-existing a pre-existing project
+  is `retail-stress-lab` (from config); the pre-existing project
   is explicitly protected.
 - Idempotent: re-running detects existing resources and reuses them.
 - Applies SQL 002-006 via psql; 004 (indexes) after data load (see generate.py).

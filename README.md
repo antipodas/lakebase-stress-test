@@ -137,7 +137,7 @@ No credential is stored in the repo. Database credentials are minted at run time
 | Lakebase instance `retail-stress-lab` | **Yes**: compute per hour while AVAILABLE, plus storage | `CU_1` (smallest) by default. `scripts/scale_instance.py` can raise it to `CU_8`, about 8 times the hourly compute while set |
 | Databricks App `lakebase-stress-test` | **Yes**, while running | Compute of the App. Started by `deploy_app.sh` |
 | Worker Job (serverless) | No, per run only | Runs you start. The repo has no schedule |
-| Autoscaling project `retail-stress-lab` | Storage always, compute while an endpoint is active | Only if an earlier phase created it (see [LIMITATIONS.md](LIMITATIONS.md)) |
+| Autoscaling project `retail-stress-lab` | Storage always, compute while an endpoint is active | Only if you create it yourself (the default deploy does not; see [LIMITATIONS.md](LIMITATIONS.md)) |
 | UC catalog, workspace files, Job definitions | No meaningful charge | None |
 
 The provisioned instance has no automatic suspend in its API, so the only ways to stop its compute are a manual stop or `teardown.sh --stop-only`.
