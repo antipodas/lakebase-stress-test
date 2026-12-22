@@ -7,6 +7,8 @@ explicit provenance, so client-side latency is never presented as a database met
 
 > Company names are fictional and every dataset is synthetic.
 
+New to Databricks or database benchmarking? Start with the [beginner walkthrough](docs/WALKTHROUGH_FOR_BEGINNERS.md).
+
 ## What it does
 
 - **Generates** a retail schema (brands, stores, customers, products, orders, payments,
@@ -106,6 +108,44 @@ lab must never touch. The lab only creates and deletes resources it names itself
 cleanup path matches `ops.managed_project_marker`). Add other teams' names there if you share
 a workspace.
 
+## Before you deploy: permissions and cost
+
+**Tools:** Databricks CLI 0.285 or newer (tested with v1.20.0) and a configured profile, Python 3.10+
+with PyYAML, `psql`, and Node.js 18+.
+
+**Your user (the deployer)** needs, in the target workspace:
+
+- create Lakebase database instances and database catalogs (`databricks database create-database-instance`, `create-database-catalog`)
+- create and start Databricks Apps
+- create and run Jobs (`databricks bundle deploy`), with serverless compute enabled
+- write to your Workspace home folder (the source is synced there)
+
+The verified run used a workspace admin. `resources/permissions.yaml` states that no account-admin rights are needed.
+
+**The App's service principal** (created by Databricks Apps) needs:
+
+- `CAN_CONNECT_AND_CREATE` on the Lakebase database resource, and `CAN_MANAGE_RUN` on the worker Job. `scripts/deploy_app.sh` attaches both.
+- A Postgres role on the instance (`create-database-instance-role`), then schema grants from `scripts/grant_app_role.py`. Both run from the deploy script.
+- `USE_CATALOG`, `USE_SCHEMA` and `SELECT` on the registered Unity Catalog catalog. `resources/permissions.yaml` lists these, but **no script applies them**. Grant them yourself if the App reads through the catalog.
+
+No credential is stored in the repo. Database credentials are minted at run time from your profile (locally) or from the App's service principal (in the App).
+
+**What bills, and what drives the cost:**
+
+| Resource | Bills while idle? | Driver |
+|----------|-------------------|--------|
+| Lakebase instance `retail-stress-lab` | **Yes**: compute per hour while AVAILABLE, plus storage | `CU_1` (smallest) by default. `scripts/scale_instance.py` can raise it to `CU_8`, about 8 times the hourly compute while set |
+| Databricks App `lakebase-stress-test` | **Yes**, while running | Compute of the App. Started by `deploy_app.sh` |
+| Worker Job (serverless) | No, per run only | Runs you start. The repo has no schedule |
+| Autoscaling project `retail-stress-lab` | Storage always, compute while an endpoint is active | Only if an earlier phase created it (see [LIMITATIONS.md](LIMITATIONS.md)) |
+| UC catalog, workspace files, Job definitions | No meaningful charge | None |
+
+The provisioned instance has no automatic suspend in its API, so the only ways to stop its compute are a manual stop or `teardown.sh --stop-only`.
+The `scale_to_zero_on_idle` and `history_retention_seconds` keys in `config/default.yaml` are not read by the provisioned path.
+A `full_test` (500 GiB) runs for hours and needs `--confirm "CONFIRM FULL 500GB"`. The storage and compute figures in [LIMITATIONS.md](LIMITATIONS.md) are configured estimates, not billing data.
+
+**Before you walk away:** set a budget alert for the workspace in your Databricks account console, so a forgotten deployment sends you a notice.
+
 ## Deploy
 
 The App needs its worker Job, its Lakebase database resource and a Postgres role for its
@@ -177,19 +217,40 @@ is billed per hour for as long as it is AVAILABLE. The stored dataset (about 1 G
 results tables add storage cost, which is small. The App also consumes compute while it is
 running. The App's cost figures are estimates (`measurement_source=configured`), not billing data.
 
-To stop the instance when the demo is over (**not yet verified live**; the flag comes from the
-CLI help for `databricks database update-database-instance`):
+To pause the compute when the demo is over, or to delete everything, see [Clean up](#clean-up).
+The table in [Before you deploy](#before-you-deploy-permissions-and-cost) lists what bills while idle.
+
+## Clean up
+
+`scripts/teardown.sh` takes the CLI profile as its first argument. Add `--target <name>` if you deployed
+with a bundle target other than `dev`.
 
 ```bash
-databricks database update-database-instance retail-stress-lab stopped --stopped --profile demo
-# restart with:
-databricks database update-database-instance retail-stress-lab stopped --stopped=false --profile demo
+scripts/teardown.sh demo --dry-run     # read-only: what is still deployed, and what bills while idle
+scripts/teardown.sh demo --stop-only   # stop the App and the Lakebase compute, keep all data
+scripts/teardown.sh demo               # delete everything this demo created (type DELETE; --yes skips the prompt)
 ```
 
-Stopping the instance makes the App's health report `"lakebase_state":"error"` until it is
-started again. To remove the lab entirely, delete the instance, the App and the worker Job, and
-drop the catalog and schemas, as described in `RUNBOOK.md`. Deleting the instance also deletes
-its data.
+- **Dry run** changes nothing. Exit code 0 means nothing from this demo is left. Exit code 2 means
+  resources still exist (the list shows whether each one bills while idle). Exit code 1 means it could
+  not verify something, so do not read that as clean.
+- **Stop only** stops the App, stops the Lakebase instance (`update-database-instance --stopped`), and
+  disables the compute of any autoscaling endpoint. Data and storage stay. The script prints the
+  commands to resume. Stopping the instance makes the App's health report `"lakebase_state":"error"`
+  until it is started again. This path uses the flags from the CLI help and has not yet been verified
+  against a live deployment.
+- **Delete** runs in dependency order: the App (stopped, then deleted by name), the worker Job (with
+  `bundle destroy`), the UC database catalog bound to the instance, the autoscaling project if one
+  exists (purged), the Lakebase instance, and the two workspace folders the deploy created. Deleting
+  the instance deletes its data and its Postgres roles. It re-checks afterwards and reports anything left.
+
+The script only touches objects named by this demo. A catalog is deleted only if it is bound to
+`retail-stress-lab`. Other catalogs are reported as skipped. If a lookup fails for any reason other
+than "not found", the script stops without changing anything.
+
+Manual equivalents, if you prefer the CLI directly: `databricks apps delete lakebase-stress-test`,
+`databricks bundle destroy -t dev`, `databricks database delete-database-instance retail-stress-lab`,
+and the procedure in [RUNBOOK.md](RUNBOOK.md).
 
 ## Troubleshooting
 
@@ -216,7 +277,7 @@ benchmark/         workload engine, connection pool, metrics, results store, sce
 generator/         dataset generator, parallel loader, size calibration, checkpoints
 stresslab/         configuration loader and database helpers
 config/            default, smoke, validation, and full profiles
-scripts/           bootstrap, generate, run, deploy_app, grant_app_role, scale_instance
+scripts/           bootstrap, generate, run, deploy_app, grant_app_role, scale_instance, teardown
 sql/               ordered DDL, indexes, reference data, results tables, validation queries
 notebooks/         Databricks notebooks for discovery, generation, and benchmarks
 resources/         permissions and App/Job resource definitions (documentation; the bundle is databricks.yml)

@@ -103,3 +103,6 @@ if [ -n "$SP_ID" ]; then
 fi
 
 echo "✓ done. Check: databricks apps get $APP --profile $PROFILE"
+echo "  The App and the Lakebase instance bill while they run (the instance even when idle)."
+echo "  Pause compute: scripts/teardown.sh $PROFILE --stop-only   check: scripts/teardown.sh $PROFILE --dry-run"
+echo "  Delete everything: scripts/teardown.sh $PROFILE"
